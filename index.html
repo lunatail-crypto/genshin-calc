@@ -127,7 +127,7 @@ async function refreshStatus(first){
  }catch(e){loginTxt.textContent="⚠ "+e.message}
 }
 loginBtn.onclick=async()=>{C.wasWaiting=true;loginBtn.disabled=true;await api("/api/calc/login",{}).catch(e=>alert(e.message));refreshStatus()};
-logoutBtn.onclick=async()=>{if(!confirm("이 PC에 저장된 HoYoLAB 로그인 정보를 지울까요?\n(호요소식과 같이 쓰는 정보라 호요소식도 로그아웃됩니다)"))return;await api("/api/calc/logout",{});refreshStatus();loadChars()};
+logoutBtn.onclick=async()=>{if(!confirm("이 PC에 저장된 HoYoLAB 로그인 정보를 지울까요?"))return;await api("/api/calc/logout",{});refreshStatus();loadChars()};
 
 async function loadChars(){
  charGrid.innerHTML='<div class="muted">불러오는 중…</div>';

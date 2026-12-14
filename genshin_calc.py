@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-원신 육성 계산기 (호요 소식 모아보기 1.2.0 부터)
+원신 육성 계산기 (호요 소식 모아보기 1.2.0 의 계산기에서 갈라져 나옴)
 
 - HoYoLAB 공식 육성계산기(sg-act-public-api)에 물어 가방 기준 필요·보유·부족 재료를 계산한다.
 - 로그인: PC에 있는 크롬(없으면 Edge)을 이 프로그램 전용 프로필로 띄워 사용자가 직접 로그인하면,
-  크롬 개발자 연결(CDP)로 hoyolab.com 로그인 쿠키만 읽어 %APPDATA%\\호요소식 에 저장한다.
-  (동기화 폴더에는 저장하지 않는다. 쿠키 값은 화면·기록에 남기지 않는다.)
+  크롬 개발자 연결(CDP)로 hoyolab.com 로그인 쿠키 중 꼭 필요한 2개(ltoken_v2, ltuid_v2)만 읽어
+  %APPDATA%\\원신육성계산기 에 저장한다. (쿠키 값은 화면·기록에 남기지 않는다.)
+  - 1.1.0 (2026-12-14) 시험: 원신 계정 찾기·보유 캐릭터·가방 계산 모두 이 2개로 된다.
+    더 강한 쿠키(cookie_token_v2, account_*)는 저장하지 않는다.
 - 출시 예정 캐릭터: 재료 종류만 고르면, 같은 재료를 쓰는 출시 캐릭터로 공식 계산기에 물어
   그 재료의 필요·부족 개수를 가져온다(같은 성급이면 필요 개수가 같기 때문).
 파이썬 기본 기능만 쓴다.
@@ -21,12 +23,12 @@ import urllib.request
 from urllib.parse import urlencode, urlparse
 
 API = "https://sg-act-public-api.hoyolab.com/event/e20200928calculate"
-APPDIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "호요소식")
+APPDIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "원신육성계산기")
 COOKIE_FILE = os.path.join(APPDIR, "hoyolab_login.json")
 CATALOG_FILE = os.path.join(APPDIR, "genshin_catalog.json")
 PROFILE_DIR = os.path.join(APPDIR, "login_chrome")  # 평소 크롬과 따로 쓰는 로그인 전용 프로필
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
-KEEP = ("ltoken_v2", "ltuid_v2", "ltmid_v2", "account_id_v2", "account_mid_v2", "cookie_token_v2")
+KEEP = ("ltoken_v2", "ltuid_v2")  # 원신 계산에 꼭 필요한 것만 (1.1.0 시험으로 확인)
 SERVERS = {"6": "os_usa", "7": "os_euro", "8": "os_asia", "18": "os_asia", "9": "os_cht"}
 ELEMENTS = {1: "불", 2: "바람", 3: "바위", 4: "풀", 5: "번개", 6: "물", 7: "얼음"}
 
@@ -62,7 +64,7 @@ def logout():
 
 
 def _cookie_header(login):
-    return "; ".join("%s=%s" % kv for kv in (login or {}).get("cookie", {}).items())
+    return "; ".join("%s=%s" % kv for kv in (login or {}).get("cookie", {}).items() if kv[0] in KEEP)
 
 
 # ================================================================ HTTP
@@ -104,7 +106,7 @@ _login_lock = threading.Lock()
 
 
 def _find_browser():
-    """크롬을 먼저 찾고, 없으면 Edge. (사용자는 크롬만 씀)"""
+    """크롬을 먼저 찾고, 없으면 Edge."""
     for p in (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
               r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
               os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
@@ -189,7 +191,7 @@ def _ws_call(ws_url, method, params=None):
 
 def _game_account(login):
     """로그인한 HoYoLAB 계정의 원신 UID·서버를 찾는다."""
-    uid = login["cookie"].get("ltuid_v2") or login["cookie"].get("account_id_v2")
+    uid = login["cookie"].get("ltuid_v2")
     d = _req("https://bbs-api-os.hoyolab.com/game_record/card/wapi/getGameRecordCard?uid=%s" % uid, login=login)
     for g in d.get("list") or []:
         if g.get("game_id") == 2:
@@ -226,9 +228,92 @@ def _open_login_form(port):
         return False
 
 
+# ---------------------------------------------------------------- 로그인 창을 화면 맨 위로
+_login_proc = {"pid": None}
+
+
+def _find_login_windows(pid):
+    """로그인 전용 크롬 창 찾기: 띄운 크롬 프로세스의 창, 또는 제목에 HoYoLAB 이 들어간 크롬 창."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    found = []
+    proto = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(h, _):
+        if not user32.IsWindowVisible(h):
+            return True
+        cls = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(h, cls, 64)
+        if cls.value != "Chrome_WidgetWin_1":
+            return True
+        wpid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(h, ctypes.byref(wpid))
+        n = user32.GetWindowTextLengthW(h)
+        title = ctypes.create_unicode_buffer(n + 1)
+        user32.GetWindowTextW(h, title, n + 1)
+        if n and (wpid.value == pid or "HoYoLAB" in title.value):
+            found.append(h)
+        return True
+
+    user32.EnumWindows(proto(cb), 0)
+    return found
+
+
+def _raise_window(h):
+    """창을 다른 모든 창 위로 올리고 앞으로 가져온다."""
+    import ctypes
+    user32 = ctypes.windll.user32
+    HWND_TOPMOST, HWND_NOTOPMOST = -1, -2
+    flags = 0x0001 | 0x0002 | 0x0040  # SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+    user32.SetWindowPos.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
+                                    ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    if user32.IsIconic(h):
+        user32.ShowWindow(h, 9)  # SW_RESTORE
+    # 잠깐 '항상 위'로 올렸다가 풀면 다른 창들 위에 남는다
+    user32.SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, flags)
+    user32.SetWindowPos(h, HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+    # Windows 는 뒤에 있던 프로그램이 앞으로 나오는 걸 막으므로,
+    # 지금 앞에 있는 창의 입력에 잠깐 붙었다가(AttachThreadInput) Alt 키를 눌렀다 떼는 방법으로 허용받는다
+    kernel32 = ctypes.windll.kernel32
+    fg = user32.GetForegroundWindow()
+    me = kernel32.GetCurrentThreadId()
+    other = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+    attached = bool(other and other != me and user32.AttachThreadInput(me, other, True))
+    try:
+        user32.keybd_event(0x12, 0, 0, 0)
+        user32.BringWindowToTop(h)
+        user32.SetForegroundWindow(h)
+        user32.keybd_event(0x12, 0, 2, 0)
+    finally:
+        if attached:
+            user32.AttachThreadInput(me, other, False)
+
+
+def _bring_login_to_front(pid, seconds=20):
+    """창이 뜰 때까지 기다렸다가 맨 위로 올린다 (최대 seconds 초)."""
+    if os.name != "nt":
+        return False
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            wins = _find_login_windows(pid)
+            if wins:
+                time.sleep(0.3)  # 창이 다 그려진 뒤에 올린다
+                for h in wins:
+                    _raise_window(h)
+                return True
+        except Exception:
+            return False
+        time.sleep(0.3)
+    return False
+
+
 def start_login():
     with _login_lock:
         if login_state["state"] == "waiting":
+            # 이미 열려 있으면 그 창을 다시 맨 위로
+            threading.Thread(target=_bring_login_to_front, args=(_login_proc["pid"], 3), daemon=True).start()
             return
         login_state.update(state="waiting", message="크롬 로그인 창을 여는 중…")
     threading.Thread(target=_login_worker, daemon=True).start()
@@ -246,6 +331,8 @@ def _login_worker():
     proc = subprocess.Popen([edge, "--remote-debugging-port=%d" % port, "--user-data-dir=" + PROFILE_DIR,
                              "--no-first-run", "--no-default-browser-check", "--window-size=1100,860",
                              "--app=https://www.hoyolab.com/home"])
+    _login_proc["pid"] = proc.pid
+    threading.Thread(target=_bring_login_to_front, args=(proc.pid,), daemon=True).start()
     login_state.update(message="열린 창에서 HoYoLAB에 로그인해 주세요")
     deadline = time.time() + 15 * 60
     ws, fails, seen, opened, tries = None, 0, False, False, 0
