@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원신 육성 계산기</title>
+<script>try{const t=localStorage.getItem("gc_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--text:#1d2129;--sub:#6b7280;--line:#e5e7eb;--accent:#3b6fe0;color-scheme:light}
+/* 다크 모드: 자동(윈도우 설정 따라감) / 라이트 / 다크 — 상단 버튼으로 바꿈 */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171c;--card:#1f2229;--text:#e8eaed;--sub:#9aa0aa;--line:#2e323b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15171c;--card:#1f2229;--text:#e8eaed;--sub:#9aa0aa;--line:#2e323b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1200px;margin:0 auto}
+h1{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
+h1 img{width:28px;height:28px;border-radius:50%}
+h1 small{font-size:12px;color:var(--sub);font-weight:400}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 12px;border-radius:999px;cursor:pointer}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#themeBtn{margin-left:auto;padding:6px 10px;font-size:15px;line-height:1}
+.modes{display:flex;gap:4px;background:var(--bg);padding:3px;border-radius:999px;border:1px solid var(--line)}
+.modes button{border:none;background:transparent}
+.modes button.on{background:var(--accent);color:#fff}
+#calc{max-width:1200px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.panel h2{font-size:15px;margin:0 0 10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--sub);font-size:13px}
+.btn{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+input[type=number],input[type=text],select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+input[type=number]{width:58px}
+.chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;max-height:300px;overflow-y:auto;margin-top:10px;padding:2px}
+.ch{border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;cursor:pointer;font-size:12px;background:var(--bg);position:relative}
+.ch img{width:52px;height:52px;border-radius:8px;display:block;margin:0 auto 4px;background:var(--line);object-fit:cover;object-position:top}
+.ch.r5 img{background:#c9893a}.ch.r4 img{background:#8a63c4}
+.ch.sel{outline:2px solid var(--accent)}
+.ch .own{position:absolute;right:4px;top:4px;font-size:10px;background:#16a34a;color:#fff;border-radius:5px;padding:0 4px}
+.plan{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.pl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.pl img{width:40px;height:40px;border-radius:8px;object-fit:cover;object-position:top}
+.pl .nm{font-weight:700;min-width:80px}
+.lv{display:flex;align-items:center;gap:4px;font-size:13px}
+.x{border:none;background:transparent;font-size:18px;margin-left:auto}
+.res table{width:100%;border-collapse:collapse;font-size:14px}
+.res th,.res td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+.res th:first-child,.res td:first-child{text-align:left}
+.res td img{width:28px;height:28px;vertical-align:middle;margin-right:6px;border-radius:6px;background:var(--line)}
+.res tr.cat td{background:var(--bg);font-weight:700;text-align:left;color:var(--sub);font-size:12px}
+.lack{color:#dc2626;font-weight:700}.ok{color:#16a34a}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.grid2 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--sub)}
+.grid2 select,.grid2 input[type=text]{width:100%}
+</style>
+</head>
+<body>
+<header>
+ <div class="top">
+  <h1><img src="https://yt3.googleusercontent.com/T5k5mRy3qivY4r9eVgpMTNsx0Iz2ccp-EQhR5M6Ehf4Wz453-gfjbL2kUqDw_NWG_IT9Cfux=s88-c-k-c0x00ffffff-no-rj" alt="">원신 육성 계산기 <small>v{{VERSION}}</small></h1>
+  <button id="themeBtn" title="화면 밝기"></button>
+ </div>
+</header>
+
+<section id="calc">
+ <div class="panel row" id="loginBar"><span id="loginTxt" class="muted">로그인 상태 확인 중…</span>
+  <span style="margin-left:auto" class="row"><button id="loginBtn" class="btn">HoYoLAB 로그인</button><button id="logoutBtn" style="display:none">로그아웃</button></span></div>
+
+ <div class="panel">
+  <div class="row"><div class="modes"><button id="kRel" class="on">출시된 캐릭터</button><button id="kNew">출시 예정 캐릭터</button></div>
+   <span class="muted" id="kHint">캐릭터를 눌러 추가하세요 (최대 8명). 보유 캐릭터는 지금 레벨·특성이 자동으로 들어갑니다.</span></div>
+
+  <div id="relBox">
+   <div class="row" style="margin-top:10px"><input type="text" id="q" placeholder="캐릭터 이름 검색" style="flex:1;min-width:160px">
+    <label class="muted"><input type="checkbox" id="ownOnly"> 보유만</label></div>
+   <div class="chars" id="charGrid"><div class="muted">불러오는 중…</div></div>
+   <div class="plan" id="planList"></div>
+   <div class="row" style="margin-top:10px"><button class="btn" id="calcBtn" disabled>계산하기</button><span class="muted" id="calcMsg"></span></div>
+  </div>
+
+  <div id="newBox" style="display:none;margin-top:10px">
+   <div class="muted" id="catMsg" style="margin-bottom:8px"></div>
+   <div class="grid2" style="margin-bottom:10px">
+    <label>출시 예정 캐릭터<select id="gbChar"><option value="">불러오는 중…</option></select></label>
+    <label>전용 무기<select id="gbWep"><option value="">직접 고르기</option></select></label>
+   </div>
+   <div class="muted" id="gbMsg" style="margin-bottom:8px"></div>
+   <div class="grid2">
+    <label>캐릭터 이름 (메모용)<input type="text" id="nName" placeholder="예: 새 캐릭터"></label>
+    <label>성급<select id="nRar"><option value="5">★5</option><option value="4">★4</option></select></label>
+    <label>원소 (원소 보석이 정해짐)<select id="nEl"></select></label>
+    <label>레벨<span class="lv"><input type="number" id="nLf" value="1" min="1" max="90"> → <input type="number" id="nLt" value="90" min="1" max="90"></span></label>
+    <label>특성 (일반공격 / 스킬 / 폭발)<span class="lv" id="nTal"></span></label>
+   </div>
+   <div class="grid2" id="famSel" style="margin-top:10px"></div>
+   <div style="margin-top:14px"><label class="row" style="font-weight:700"><input type="checkbox" id="wOn" checked> 전용 무기도 계산</label></div>
+   <div class="grid2" id="wBox" style="margin-top:8px">
+    <label>무기 성급<select id="wRar"><option value="5">★5</option><option value="4">★4</option></select></label>
+    <label>무기 레벨<span class="lv"><input type="number" id="wLf" value="1" min="1" max="90"> → <input type="number" id="wLt" value="90" min="1" max="90"></span></label>
+    <span id="wFam" style="display:contents"></span>
+   </div>
+   <div class="row" style="margin-top:10px"><button class="btn" id="newBtn">계산하기</button><span class="muted" id="newMsg"></span></div>
+  </div>
+ </div>
+
+ <div class="panel res" id="resBox" style="display:none"></div>
+</section>
+<script>
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+const C={chars:[],plan:[],kind:"rel",fam:null,status:null};
+const api=async(path,body)=>{const r=await fetch(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-Genshin-Calc":"1"},body:JSON.stringify(body)});
+ const d=await r.json().catch(()=>({error:"응답을 읽지 못했습니다 (계산기 검은 창이 꺼졌는지 확인해 주세요)"}));if(!r.ok||d.error)throw new Error(d.error||("오류 "+r.status));return d};
+
+async function refreshStatus(first){
+ try{const s=await api("/api/calc/status");C.status=s;
+  if(s.logged_in){loginTxt.textContent="✅ 로그인됨";
+   loginBtn.style.display="none";logoutBtn.style.display=""}
+  else{const L=s.login||{};loginTxt.textContent=L.state==="waiting"?"⏳ "+L.message:(L.state==="error"?"⚠ "+L.message+" — 다시 눌러 주세요":"로그인하지 않으면 가방 없이 필요량만 계산합니다");
+   loginBtn.style.display="";logoutBtn.style.display="none";loginBtn.disabled=L.state==="waiting"}
+  const cs=s.catalog||{};C.catState=cs;
+  if(C.kind==="new")showCatMsg();
+  if(s.login&&s.login.state==="waiting")setTimeout(refreshStatus,2000);
+  else if(!first&&s.logged_in&&C.wasWaiting){C.wasWaiting=false;loadChars()}
+  if(cs.state==="building")setTimeout(refreshStatus,4000);
+  if(cs.state==="ready"&&!C.fam&&C.kind==="new")loadFamilies();
+ }catch(e){loginTxt.textContent="⚠ "+e.message}
+}
+loginBtn.onclick=async()=>{C.wasWaiting=true;loginBtn.disabled=true;await api("/api/calc/login",{}).catch(e=>alert(e.message));refreshStatus()};
+logoutBtn.onclick=async()=>{if(!confirm("이 PC에 저장된 HoYoLAB 로그인 정보를 지울까요?\n(호요소식과 같이 쓰는 정보라 호요소식도 로그아웃됩니다)"))return;await api("/api/calc/logout",{});refreshStatus();loadChars()};
+
+async function loadChars(){
+ charGrid.innerHTML='<div class="muted">불러오는 중…</div>';
+ try{if(!C.weapons)C.weapons=(await api("/api/calc/weapons")).list.sort((a,b)=>b.rarity-a.rarity||a.name.localeCompare(b.name,"ko"));
+  C.chars=(await api("/api/calc/characters")).list;
+  // 이미 고른 캐릭터는 새 보유 정보로 갱신
+  C.plan=C.plan.map(p=>{const c=C.chars.find(x=>x.id===p.id);return c?mkPlan(c):p});drawChars();drawPlan()}
+ catch(e){charGrid.innerHTML='<div class="muted">⚠ '+esc(e.message)+'</div>'}
+}
+function drawChars(){
+ const q=document.getElementById("q").value.trim(),own=ownOnly.checked;
+ const v=C.chars.filter(c=>(!q||c.name.includes(q))&&(!own||c.owned));
+ charGrid.innerHTML=v.map(c=>`<div class="ch r${c.rarity}${C.plan.some(p=>p.id===c.id)?" sel":""}" data-id="${c.id}" title="${esc(c.element_name)}">
+  ${c.owned?`<span class="own">Lv${c.level}</span>`:""}<img src="${esc(c.icon)}" loading="lazy" alt="">${esc(c.name)}</div>`).join("")||'<div class="muted">없음</div>';
+}
+document.getElementById("q").oninput=drawChars;ownOnly.onchange=drawChars;
+function mkPlan(c){return{id:c.id,name:c.name,icon:c.icon,element:c.element,level_from:c.owned?c.level:1,level_to:90,cat:c.weapon_cat,
+ weapon:c.weapon?{id:c.weapon.id,from:c.weapon.level,to:90}:null,
+ talents:c.talents.map(t=>({group_id:t.group_id,name:t.name,from:t.current,to:Math.max(t.current,10)}))}}
+charGrid.onclick=e=>{const el=e.target.closest(".ch");if(!el)return;const id=+el.dataset.id;const i=C.plan.findIndex(p=>p.id===id);
+ if(i>=0)C.plan.splice(i,1);else{if(C.plan.length>=8)return alert("한 번에 8명까지 계산할 수 있습니다");C.plan.push(mkPlan(C.chars.find(c=>c.id===id)))}
+ drawChars();drawPlan()};
+function num(v,min,max){v=parseInt(v)||min;return Math.min(max,Math.max(min,v))}
+function drawPlan(){
+ planList.innerHTML=C.plan.map((p,i)=>`<div class="pl" data-i="${i}"><img src="${esc(p.icon)}" alt=""><span class="nm">${esc(p.name)}</span>
+  <span class="lv">레벨 <input type="number" data-k="level_from" value="${p.level_from}" min="1" max="90"> → <input type="number" data-k="level_to" value="${p.level_to}" min="1" max="90"></span>
+  ${p.talents.map((t,j)=>`<span class="lv" title="${esc(t.name)}">${["평","스","폭"][j]} <input type="number" data-t="${j}" data-k="from" value="${t.from}" min="1" max="10"> → <input type="number" data-t="${j}" data-k="to" value="${t.to}" min="1" max="10"></span>`).join("")}
+  <span class="lv">무기 <select data-w="1" style="max-width:190px"><option value="">없음</option>${(C.weapons||[]).filter(w=>w.cat===p.cat).map(w=>`<option value="${w.id}"${p.weapon&&p.weapon.id===w.id?" selected":""}>${"★".repeat(w.rarity)} ${esc(w.name)}</option>`).join("")}</select>
+   ${p.weapon?`<input type="number" data-wk="from" value="${p.weapon.from}" min="1" max="90"> → <input type="number" data-wk="to" value="${p.weapon.to}" min="1" max="90">`:""}</span>
+  <button class="x" data-rm="${i}" title="빼기">✕</button></div>`).join("");
+ calcBtn.disabled=!C.plan.length;
+}
+planList.oninput=e=>{const inp=e.target;if(inp.tagName!=="INPUT")return;const p=C.plan[+inp.closest(".pl").dataset.i];
+ if(inp.dataset.wk)p.weapon[inp.dataset.wk]=num(inp.value,1,90);
+ else if(inp.dataset.t!==undefined)p.talents[+inp.dataset.t][inp.dataset.k]=num(inp.value,1,10);else p[inp.dataset.k]=num(inp.value,1,90)};
+planList.onchange=e=>{const sel=e.target;if(!sel.dataset.w)return;const p=C.plan[+sel.closest(".pl").dataset.i];
+ const c=C.chars.find(x=>x.id===p.id);const id=+sel.value;
+ p.weapon=!id?null:(c&&c.weapon&&c.weapon.id===id?{id,from:c.weapon.level,to:90}:{id,from:1,to:90});drawPlan()};
+planList.onclick=e=>{const b=e.target.closest("[data-rm]");if(!b)return;C.plan.splice(+b.dataset.rm,1);drawChars();drawPlan()};
+calcBtn.onclick=async()=>{calcBtn.disabled=true;calcMsg.textContent="계산 중…";
+ try{const d=await api("/api/calc/compute",{plans:C.plan});showResult(d,C.plan.map(p=>p.name).join(", "));calcMsg.textContent=""}
+ catch(e){calcMsg.textContent="⚠ "+e.message}finally{calcBtn.disabled=false}};
+
+function showResult(d,title,extra){const box=resBox;
+ const cats=d.cat_names;let last="",html="";
+ const lackCount=d.rows.filter(r=>r.lack>0).length;
+ html+=`<h2>${esc(title)} — 필요 재료</h2><div class="muted" style="margin-bottom:8px">${d.has_user_info
+  ?(lackCount?`부족한 재료 ${lackCount}종 (빨간색). `:"모든 재료가 충분합니다! ")+"보유 수는 낮은 단계 재료를 합성할 수 있는 양까지 포함한 값입니다."
+  :"로그인하지 않아 필요량만 표시합니다."}${extra||""}</div>`;
+ html+=`<table><tr><th>재료</th><th>필요</th>${d.has_user_info?"<th>보유</th><th>부족</th>":""}</tr>`;
+ for(const r of d.rows){if(r.cat!==last){last=r.cat;html+=`<tr class="cat"><td colspan="4">${esc(cats[r.cat]||r.cat)}</td></tr>`}
+  html+=`<tr><td>${r.icon?`<img src="${esc(r.icon)}" alt="">`:'<img alt="">'}${esc(r.name)}</td><td>${r.need.toLocaleString()}</td>`+
+   (d.has_user_info?`<td title="${r.have_min?"이만큼 이상 있음 (정확한 수는 계산기가 알려주지 않음)":""}">${r.have_min?"≥ ":""}${r.have.toLocaleString()}</td>`+
+    (r.lack===null?`<td class="muted" title="보유 수를 정확히 몰라 판단 불가">확인 필요</td>`:`<td class="${r.lack>0?"lack":"ok"}">${r.lack>0?r.lack.toLocaleString():"✓"}</td>`):"")+`</tr>`}
+ box.innerHTML=html+"</table>";box.style.display="";box.scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+// ---- 출시 예정 캐릭터 ----
+function setKind(k){C.kind=k;kRel.classList.toggle("on",k==="rel");kNew.classList.toggle("on",k==="new");
+ relBox.style.display=k==="rel"?"":"none";newBox.style.display=k==="new"?"":"none";
+ kHint.textContent=k==="rel"?"캐릭터를 눌러 추가하세요 (최대 8명). 보유 캐릭터는 지금 레벨·특성이 자동으로 들어갑니다.":"공식 발표된 육성 재료를 고르세요. 같은 재료를 쓰는 출시 캐릭터 기준으로 가방에서 계산합니다.";
+ try{localStorage.setItem("gc_kind",k)}catch(e){}
+ if(k==="new"){showCatMsg();if(!C.fam)loadFamilies()}}
+kRel.onclick=()=>setKind("rel");kNew.onclick=()=>setKind("new");
+nTal.innerHTML=[0,1,2].map(j=>`<input type="number" id="nTf${j}" value="1" min="1" max="10">→<input type="number" id="nTt${j}" value="10" min="1" max="10">`).join(" ");
+function showCatMsg(){const s=C.catState||{};
+ catMsg.textContent=s.state==="building"?`재료 목록을 만드는 중… (${s.done}/${s.total}) 처음 한 번만 2~3분 걸립니다.`:(s.state==="error"?"⚠ 재료 목록 만들기 실패: "+(s.message||""):"")}
+const W_KINDS=[["wbook","무기 돌파 재료"],["elite","정예 몹 재료"],["common","일반 몹 재료 (무기)"]];
+wOn.onchange=()=>{wBox.style.display=wOn.checked?"":"none"};
+const FAM_KINDS=[["boss","보스 재료 (레벨업)"],["specialty","지역 특산물 (레벨업)"],["common","일반 몹 재료"],["book","특성 책"],["weekly","주간 보스 재료 (특성)"]];
+async function loadFamilies(){
+ try{const d=await api("/api/calc/families");if(!Object.keys(d.families).length){showCatMsg();return}
+  C.fam=d;nEl.innerHTML=Object.entries(d.elements).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("");
+  wFam.innerHTML=W_KINDS.map(([k,label])=>`<label>${label}<select data-wf="${k}"><option value="new">새 재료 (아직 출시 전 · 보유 0)</option>`+
+   (d.families[k]||[]).map(f=>`<option value="${esc(f.fid)}">${esc(f.name)} — ${esc(f.users.join(", "))}</option>`).join("")+`</select></label>`).join("");
+  famSel.innerHTML=FAM_KINDS.map(([k,label])=>`<label>${label}<select data-f="${k}"><option value="new">새 재료 (아직 출시 전 · 보유 0)</option>`+
+   (d.families[k]||[]).map(f=>`<option value="${esc(f.fid)}">${esc(f.name)} — ${esc(f.users.join(", "))}</option>`).join("")+`</select></label>`).join("");
+  showCatMsg();loadGB();
+ }catch(e){catMsg.textContent="⚠ "+e.message}
+}
+// ---- genshin-builds.com 출시 예정 목록 ----
+async function loadGB(){
+ try{const d=await api("/api/calc/upcoming");C.gb=d;
+  gbChar.innerHTML='<option value="">직접 입력</option>'+d.characters.map(c=>`<option value="${esc(c.key)}">★${c.rarity} ${esc(c.name)} (${esc(c.element_name)})</option>`).join("");
+  gbWep.innerHTML='<option value="">직접 고르기</option>'+d.weapons.map(w=>`<option value="${esc(w.key)}">★${w.rarity} ${esc(w.name)}</option>`).join("");
+  gbMsg.textContent=d.characters.length?`출시 예정 캐릭터 ${d.characters.length}명, 무기 ${d.weapons.length}개 (genshin-builds.com 'upcoming' 기준 · 정식 출시 전 정보라 바뀔 수 있음)`:"genshin-builds.com 에 출시 예정 캐릭터가 없습니다";
+ }catch(e){gbChar.innerHTML='<option value="">불러오기 실패</option>';gbMsg.textContent="⚠ "+e.message}
+}
+function setSel(sel,val){if([...sel.options].some(o=>o.value===val))sel.value=val;else sel.value="new"}
+gbChar.onchange=()=>{const c=(C.gb&&C.gb.characters||[]).find(x=>x.key===gbChar.value);if(!c)return;
+ nName.value=c.name;nRar.value=String(c.rarity);if(c.element)nEl.value=String(c.element);
+ famSel.querySelectorAll("select").forEach(s=>setSel(s,c.families[s.dataset.f]||"new"));
+ const nn=Object.entries(c.new_names||{}).map(([k,v])=>`${C.fam.cat_names[k]}: ${v}`).join(", ");
+ gbMsg.textContent=`${c.name} 재료를 채웠습니다.`+(nn?` 아직 없는 새 재료 → ${nn} (보유 0으로 계산)`:"");
+ if(c.signature){gbWep.value=c.signature;gbWep.onchange()}};
+gbWep.onchange=()=>{const w=(C.gb&&C.gb.weapons||[]).find(x=>x.key===gbWep.value);if(!w)return;
+ wOn.checked=true;wBox.style.display="";wRar.value=String(w.rarity);
+ wFam.querySelectorAll("select").forEach(s=>setSel(s,w.families[s.dataset.wf]||"new"))};
+
+newBtn.onclick=async()=>{
+ if(!C.fam)return alert("재료 목록이 아직 준비되지 않았습니다");
+ const fams={};famSel.querySelectorAll("select").forEach(s=>fams[s.dataset.f]=s.value);
+ const body={name:nName.value.trim()||"출시 예정 캐릭터",rarity:+nRar.value,element:+nEl.value,level_from:num(nLf.value,1,90),level_to:num(nLt.value,1,90),
+  talent_from:[0,1,2].map(j=>num(document.getElementById("nTf"+j).value,1,10)),talent_to:[0,1,2].map(j=>num(document.getElementById("nTt"+j).value,1,10)),families:fams};
+ if(wOn.checked){const wf={};wFam.querySelectorAll("select").forEach(s=>wf[s.dataset.wf]=s.value);
+  body.weapon={rarity:+wRar.value,level_from:num(wLf.value,1,90),level_to:num(wLt.value,1,90),families:wf}}
+ newBtn.disabled=true;newMsg.textContent="계산 중… (재료 종류마다 공식 계산기에 물어봐서 몇 초 걸립니다)";
+ try{const d=await api("/api/calc/upcoming",body);
+  const px=Object.entries(d.proxies||{}).filter(([k,v])=>v&&k!=="base").map(([k,v])=>`${k.startsWith("w_")?(d.cat_names[k.slice(2)].startsWith("무기")?"":"무기 ")+d.cat_names[k.slice(2)]:d.cat_names[k]}: ${v}`).join(", ");
+  showResult(d,body.name,px?` <br>기준으로 쓴 출시 캐릭터 → ${esc(px)}`:"");newMsg.textContent=""}
+ catch(e){newMsg.textContent="⚠ "+e.message}finally{newBtn.disabled=false}};
+
+// ---- 다크 모드 버튼 ----
+const THEMES=[["auto","🌗 자동","윈도우 설정을 따름 (누르면 라이트)"],["light","☀️ 라이트","밝은 화면 (누르면 다크)"],["dark","🌙 다크","어두운 화면 (누르면 자동)"]];
+function applyTheme(t){if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
+ const x=THEMES.find(v=>v[0]===t)||THEMES[0];themeBtn.textContent=x[1];themeBtn.title=x[2];try{localStorage.setItem("gc_theme",x[0])}catch(e){}}
+themeBtn.onclick=()=>{const cur=document.documentElement.dataset.theme||"auto";const i=THEMES.findIndex(v=>v[0]===cur);applyTheme(THEMES[(i+1)%3][0])};
+applyTheme(document.documentElement.dataset.theme||(function(){try{return localStorage.getItem("gc_theme")}catch(e){return null}})()||"auto");
+
+// ---- 시작 ----
+refreshStatus(true);loadChars();
+try{if(localStorage.getItem("gc_kind")==="new")setKind("new")}catch(e){}
+</script>
+</body>
+</html>
